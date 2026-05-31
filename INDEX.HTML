@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Payroll Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-red: #ef4444;
+            --primary-green: #22c55e;
+            --primary-blue: #3b82f6;
+            --primary-yellow: #facc15;
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; padding-bottom: 80px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        input[type="number"] { background-color: #fefce8; border: 1px solid #facc15; border-radius: 4px; padding: 4px 8px; width: 100px; text-align: right; }
+        .tap-target { min-height: 48px; display: flex; align-items: center; }
+        .nav-btn.active { color: var(--primary-blue); }
+    </style>
+</head>
+<body>
+
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-50 shadow-md">
+        <div class="flex justify-between items-center">
+            <h1 id="current-payroll-label" class="text-lg font-bold text-white">...</h1>
+            <div class="text-right">
+                <p class="text-xs opacity-80">Income (₱)</p>
+                <p id="income-display" class="text-xl font-black">₱0.00</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="p-4">
+        
+        <!-- GUIDE TAB -->
+        <section id="guide" class="tab-content">
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500">
+                <h2 class="text-xl font-bold mb-4">How to Use 📖</h2>
+                <ul class="space-y-4 text-gray-700 text-sm">
+                    <li>📅 <b>Payroll:</b> App shows the 1st or 16th automatically. Use buttons to check future dates.</li>
+                    <li>✏️ <b>Edit:</b> Tap any <span class="bg-yellow-100 px-1 border border-yellow-400">yellow</span> box to change amounts.</li>
+                    <li>💰 <b>Savings:</b> The app splits your "Remaining Balance" based on your % settings.</li>
+                    <li>🔴 <b>Debts:</b> Track what you owe. Mama ni Kate's debt includes 15% compound interest.</li>
+                    <li>💾 <b>Save:</b> No need to save manually. It stays on your phone!</li>
+                </ul>
+                <button onclick="switchTab('payroll')" class="mt-6 w-full bg-blue-600 text-white py-3 rounded-lg font-bold">Open My Payroll</button>
+            </div>
+        </section>
+
+        <!-- MAIN PAYROLL TAB -->
+        <section id="payroll" class="tab-content active">
+            <div class="flex justify-between mb-4 gap-2">
+                <button onclick="changePayroll(-1)" class="bg-white border flex-1 py-2 rounded-lg text-sm font-bold shadow-sm">← Prev</button>
+                <button onclick="changePayroll(1)" class="bg-white border flex-1 py-2 rounded-lg text-sm font-bold shadow-sm">Next →</button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm mb-4 overflow-hidden border border-gray-100">
+                <div class="bg-red-50 px-4 py-2 border-b flex justify-between items-center">
+                    <h3 class="text-red-600 font-bold uppercase text-xs tracking-wider">Expenses</h3>
+                    <button onclick="addOneTimeExpense()" class="text-blue-600 text-xs font-bold bg-blue-50 px-2 py-1 rounded">+ One-time</button>
+                </div>
+                <div id="expense-list" class="divide-y"></div>
+                <div class="p-4 bg-gray-50 flex justify-between font-bold">
+                    <span>Total Expenses</span>
+                    <span id="total-expenses" class="text-red-600">₱0.00</span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm p-4 mb-4 border border-gray-100">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-gray-600 font-bold">Remaining Balance</span>
+                    <span id="remaining-balance" class="text-2xl font-black text-green-600">₱0.00</span>
+                </div>
+                
+                <div class="space-y-3 pt-3 border-t">
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-gray-500">🆘 Emergency Fund (<span class="ef-pct">0</span>%)</span>
+                        <span id="ef-val" class="font-mono font-bold">₱0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-gray-500">🏦 Ipon / Savings (<span class="ipon-pct">0</span>%)</span>
+                        <span id="ipon-val" class="font-mono font-bold">₱0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-gray-500">✈️ Travel Fund (<span class="travel-pct">0</span>%)</span>
+                        <span id="travel-val" class="font-mono font-bold">₱0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-gray-500">💕 Personal + GF (<span class="personal-pct">0</span>%)</span>
+                        <span id="personal-val" class="font-mono font-bold">₱0.00</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SAVINGS TAB -->
+        <section id="savings" class="tab-content">
+            <h2 class="text-xl font-black mb-4">Savings Totals</h2>
+            <div id="savings-running-totals" class="grid grid-cols-1 gap-4"></div>
+            <div class="mt-6 p-6 bg-green-600 rounded-xl text-white text-center shadow-lg">
+                <p class="text-xs uppercase opacity-80 font-bold">Total Saved (Running)</p>
+                <p id="total-savings-combined" class="text-3xl font-black mt-1">₱0.00</p>
+            </div>
+        </section>
+
+        <!-- DEBTS TAB -->
+        <section id="debts" class="tab-content">
+            <h2 class="text-xl font-black mb-4">Debt Tracker</h2>
+            <div id="debt-list" class="space-y-4"></div>
+            
+            <div class="mt-6 bg-yellow-100 p-4 rounded-xl border-l-4 border-yellow-500">
+                <h4 class="font-bold text-yellow-800 mb-1 flex items-center gap-2">
+                    <i class="fas fa-lightbulb"></i> Negotiation Tip
+                </h4>
+                <p class="text-sm text-yellow-800">
+                    Offer <b>₱5,250</b> (Simple Interest) to Mama ni Kate instead of the compound ₱6,034. You save <b>₱784</b>!
+                </p>
+            </div>
+        </section>
+
+        <!-- MORE TAB -->
+        <section id="more" class="tab-content">
+            <div class="bg-white rounded-xl shadow-sm p-4 space-y-6">
+                <div>
+                    <h3 class="font-bold text-blue-600 mb-3 uppercase text-xs">Income & Rate</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">Income (CAD)</span>
+                            <input type="number" id="cfg-income" onchange="updateSettings()">
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">Exchange Rate</span>
+                            <input type="number" id="cfg-rate" step="0.01" onchange="updateSettings()">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-blue-600 mb-3 uppercase text-xs">Savings Split %</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div><label class="text-[10px] text-gray-500">🆘 EF %</label><input type="number" id="cfg-ef" class="w-full" onchange="updateSettings()"></div>
+                        <div><label class="text-[10px] text-gray-500">🏦 Ipon %</label><input type="number" id="cfg-ipon" class="w-full" onchange="updateSettings()"></div>
+                        <div><label class="text-[10px] text-gray-500">✈️ Travel %</label><input type="number" id="cfg-travel" class="w-full" onchange="updateSettings()"></div>
+                        <div><label class="text-[10px] text-gray-500">💕 Personal %</label><input type="number" id="cfg-personal" class="w-full" onchange="updateSettings()"></div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t">
+                    <button onclick="resetData()" class="w-full py-3 text-red-500 text-sm font-bold border border-red-100 rounded-lg">Reset All Data</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around items-center h-16 shadow-lg z-50">
+        <button onclick="switchTab('guide')" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+            <i class="fas fa-book"></i><span class="text-[10px] font-bold">Guide</span>
+        </button>
+        <button onclick="switchTab('payroll')" class="nav-btn flex flex-col items-center gap-1 text-gray-400 active">
+            <i class="fas fa-wallet"></i><span class="text-[10px] font-bold">Payroll</span>
+        </button>
+        <button onclick="switchTab('savings')" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+            <i class="fas fa-piggy-bank"></i><span class="text-[10px] font-bold">Savings</span>
+        </button>
+        <button onclick="switchTab('debts')" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+            <i class="fas fa-hand-holding-dollar"></i><span class="text-[10px] font-bold">Debts</span>
+        </button>
+        <button onclick="switchTab('more')" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+            <i class="fas fa-gear"></i><span class="text-[10px] font-bold">More</span>
+        </button>
+    </nav>
+
+    <script>
+        // --- DATA SETUP ---
+        let state = {
+            settings: {
+                incomeCAD: 350,
+                exchangeRate: 41.50,
+                split: { ef: 25, ipon: 25, travel: 20, personal: 30 }
+            },
+            currentPayrollDate: null,
+            payrolls: {},
+            savingsRunningTotals: { ef: 0, ipon: 0, travel: 0, personal: 0 },
+            debts: [
+                { id: 1, name: "Eduardo", balance: 3600, type: 'simple', paid: false },
+                { id: 2, name: "Mama ni Kate", balance: 3000, type: 'compound', rate: 0.15, months: 5, paid: false }
+            ]
+        };
+
+        const recurringExpenses = [
+            { name: "RBCom", amount: 3600, schedule: "both" },
+            { name: "Credit Card", amount: 3000, schedule: "16th" },
+            { name: "BPI Personal Loan", amount: 1998, schedule: "1st" },
+            { name: "Grocery", amount: 2000, schedule: "both" },
+            { name: "Coop", amount: 900, schedule: "both" },
+            { name: "Utilities", amount: 1000, schedule: "both" },
+            { name: "Washing Machine Loan", amount: 1100, schedule: "1st" },
+            { name: "Sofa Loan", amount: 650, schedule: "1st" },
+            { name: "Gasoline", amount: 750, schedule: "both" },
+        ];
+
+        function init() {
+            const saved = localStorage.getItem('payroll_tracker_v1');
+            if (saved) state = JSON.parse(saved);
+            if (!state.currentPayrollDate) state.currentPayrollDate = getClosestPayrollDate(new Date());
+            renderAll();
+        }
+
+        function getClosestPayrollDate(date) {
+            const d = new Date(date);
+            const day = d.getDate();
+            d.setDate(day >= 16 ? 16 : 1);
+            return d.toISOString().split('T')[0];
+        }
+
+        function changePayroll(dir) {
+            const current = new Date(state.currentPayrollDate);
+            if (dir === 1) {
+                if (current.getDate() === 1) current.setDate(16);
+                else { current.setMonth(current.getMonth() + 1); current.setDate(1); }
+            } else {
+                if (current.getDate() === 16) current.setDate(1);
+                else { current.setMonth(current.getMonth() - 1); current.setDate(16); }
+            }
+            state.currentPayrollDate = current.toISOString().split('T')[0];
+            renderAll();
+            save();
+        }
+
+        function getPayrollData(dateStr) {
+            if (state.payrolls[dateStr]) return state.payrolls[dateStr];
+            const date = new Date(dateStr);
+            const is16th = date.getDate() === 16;
+            
+            let expenses = recurringExpenses.filter(ex => {
+                if (ex.schedule === 'both') return true;
+                return is16th ? ex.schedule === '16th' : ex.schedule === '1st';
+            }).map(ex => ({ ...ex }));
+
+            // Special Case: May 16
+            if (dateStr === '2024-05-16') {
+                expenses = expenses.filter(e => e.name !== 'RBCom');
+                expenses.push({ name: "Eduardo debt", amount: 3600, schedule: "one-time" });
+            }
+
+            state.payrolls[dateStr] = { expenses };
+            return state.payrolls[dateStr];
+        }
+
+        function renderAll() {
+            const payroll = getPayrollData(state.currentPayrollDate);
+            const incomePHP = state.settings.incomeCAD * state.settings.exchangeRate;
+
+            document.getElementById('current-payroll-label').innerText = new Date(state.currentPayrollDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            document.getElementById('income-display').innerText = formatPHP(incomePHP);
+
+            const listEl = document.getElementById('expense-list');
+            listEl.innerHTML = '';
+            let totalEx = 0;
+
+            payroll.expenses.forEach((ex, idx) => {
+                totalEx += ex.amount;
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center p-4';
+                div.innerHTML = `
+                    <div><p class="text-sm font-bold">${ex.name}</p><p class="text-[10px] text-gray-400 uppercase">${ex.schedule}</p></div>
+                    <div class="flex items-center gap-2">
+                        <input type="number" value="${ex.amount}" onchange="updateEx(${idx}, this.value)">
+                        <button onclick="delEx(${idx})" class="text-gray-300 p-2"><i class="fas fa-trash text-xs"></i></button>
+                    </div>`;
+                listEl.appendChild(div);
+            });
+
+            const rem = incomePHP - totalEx;
+            document.getElementById('total-expenses').innerText = formatPHP(totalEx);
+            document.getElementById('remaining-balance').innerText = formatPHP(rem);
+
+            const s = state.settings.split;
+            document.getElementById('ef-val').innerText = formatPHP(rem * (s.ef/100));
+            document.getElementById('ipon-val').innerText = formatPHP(rem * (s.ipon/100));
+            document.getElementById('travel-val').innerText = formatPHP(rem * (s.travel/100));
+            document.getElementById('personal-val').innerText = formatPHP(rem * (s.personal/100));
+            
+            document.querySelectorAll('.ef-pct').forEach(el => el.innerText = s.ef);
+            document.querySelectorAll('.ipon-pct').forEach(el => el.innerText = s.ipon);
+            document.querySelectorAll('.travel-pct').forEach(el => el.innerText = s.travel);
+            document.querySelectorAll('.personal-pct').forEach(el => el.innerText = s.personal);
+
+            document.getElementById('cfg-income').value = state.settings.incomeCAD;
+            document.getElementById('cfg-rate').value = state.settings.exchangeRate;
+            document.getElementById('cfg-ef').value = s.ef;
+            document.getElementById('cfg-ipon').value = s.ipon;
+            document.getElementById('cfg-travel').value = s.travel;
+            document.getElementById('cfg-personal').value = s.personal;
+
+            renderSavingsTotals();
+            renderDebts();
+        }
+
+        function renderSavingsTotals() {
+            const cont = document.getElementById('savings-running-totals');
+            cont.innerHTML = '';
+            let total = 0;
+            const keys = [{id:'ef', n:'🆘 Emergency Fund'}, {id:'ipon', n:'🏦 Ipon / Savings'}, {id:'travel', n:'✈️ Travel Fund'}, {id:'personal', n:'💕 Personal + GF'}];
+            
+            keys.forEach(k => {
+                const val = state.savingsRunningTotals[k.id] || 0;
+                total += val;
+                const div = document.createElement('div');
+                div.className = 'bg-white p-4 rounded-xl shadow-sm flex justify-between items-center border border-gray-100';
+                div.innerHTML = `<span class="font-bold text-sm text-gray-600">${k.n}</span>
+                    <input type="number" value="${val}" class="text-blue-600 font-bold" onchange="updateSav('${k.id}', this.value)">`;
+                cont.appendChild(div);
+            });
+            document.getElementById('total-savings-combined').innerText = formatPHP(total);
+        }
+
+        function renderDebts() {
+            const cont = document.getElementById('debt-list');
+            cont.innerHTML = '';
+            state.debts.forEach((d, idx) => {
+                let bal = d.balance;
+                if (d.type === 'compound' && !d.paid) bal = d.balance * Math.pow((1 + d.rate), d.months);
+                const div = document.createElement('div');
+                div.className = `p-4 rounded-xl border ${d.paid ? 'bg-gray-50 border-gray-200' : 'bg-white border-red-100 shadow-sm'}`;
+                div.innerHTML = `<div class="flex justify-between items-center">
+                    <div><h4 class="font-bold ${d.paid ? 'line-through text-gray-400' : ''}">${d.name}</h4>
+                    <p class="text-[10px] text-gray-400">${d.type === 'compound' ? '15% Monthly Compound' : 'One-time'}</p></div>
+                    <div class="text-right"><p class="text-lg font-black ${d.paid ? 'text-gray-400' : 'text-red-600'}">${formatPHP(bal)}</p>
+                    <button onclick="toggleDebt(${idx})" class="text-[10px] font-bold uppercase ${d.paid ? 'text-blue-500' : 'text-green-600'}">${d.paid ? 'Undo' : 'Paid ✅'}</button></div></div>`;
+                cont.appendChild(div);
+            });
+        }
+
+        function updateEx(idx, v) { state.payrolls[state.currentPayrollDate].expenses[idx].amount = parseFloat(v) || 0; renderAll(); save(); }
+        function delEx(idx) { if(confirm('Delete?')) { state.payrolls[state.currentPayrollDate].expenses.splice(idx,1); renderAll(); save(); } }
+        function addOneTimeExpense() { const n = prompt("Name:"); const a = parseFloat(prompt("Amount:")); if(n && a) { state.payrolls[state.currentPayrollDate].expenses.push({name:n, amount:a, schedule:'one-time'}); renderAll(); save(); } }
+        function updateSav(k, v) { state.savingsRunningTotals[k] = parseFloat(v) || 0; renderAll(); save(); }
+        function toggleDebt(idx) { state.debts[idx].paid = !state.debts[idx].paid; renderAll(); save(); }
+        function updateSettings() {
+            state.settings.incomeCAD = parseFloat(document.getElementById('cfg-income').value);
+            state.settings.exchangeRate = parseFloat(document.getElementById('cfg-rate').value);
+            state.settings.split = {
+                ef: parseFloat(document.getElementById('cfg-ef').value),
+                ipon: parseFloat(document.getElementById('cfg-ipon').value),
+                travel: parseFloat(document.getElementById('cfg-travel').value),
+                personal: parseFloat(document.getElementById('cfg-personal').value)
+            };
+            renderAll(); save();
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            const map = {guide:0, payroll:1, savings:2, debts:3, more:4};
+            document.querySelectorAll('.nav-btn')[map[id]].classList.add('active');
+            window.scrollTo(0,0);
+        }
+
+        function formatPHP(n) { return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n); }
+        function save() { localStorage.setItem('payroll_tracker_v1', JSON.stringify(state)); }
+        function resetData() { if(confirm('Erase all?')) { localStorage.clear(); location.reload(); } }
+
+        init();
+    </script>
+</body>
+</html>
